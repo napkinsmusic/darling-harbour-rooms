@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#2c4a5a">
+  <title>달링하버 객실 배정</title>
+  <style>
+    :root {
+      --navy: #2c4a5a;
+      --ink: #1b2b34;
+      --muted: #6b7c86;
+      --line: #d7e1e6;
+      --bg: #eef3f5;
+      --card: #ffffff;
+      --ok: #1f7a4d;
+      --ok-bg: #e8f6ee;
+      --warn: #b45309;
+      --chip: #e7eef2;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      background: #d5dee3;
+      color: var(--ink);
+      font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", "Malgun Gothic", sans-serif;
+    }
+    button, textarea, input { font: inherit; }
+    .app {
+      max-width: 430px;
+      min-height: 100dvh;
+      margin: 0 auto;
+      background: var(--bg);
+      padding-bottom: calc(88px + var(--safe-bottom));
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: #fff;
+      border-bottom: 1px solid var(--line);
+      padding: calc(10px + var(--safe-top)) 16px 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand img { height: 36px; width: auto; display: block; }
+    main { padding: 12px 12px 0; }
+    textarea, input[type="text"], input[type="tel"] {
+      width: 100%;
+      border: 1px solid #c5d2d9;
+      border-radius: 10px;
+      padding: 12px;
+      background: #fbfcfd;
+      color: var(--ink);
+      font-size: 16px;
+    }
+    .row-btns { display: flex; gap: 8px; }
+    .btn {
+      border: 0;
+      border-radius: 10px;
+      min-height: 44px;
+      padding: 0 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-primary { background: var(--navy); color: #fff; flex: 1; }
+    .btn-ghost { background: var(--chip); color: var(--navy); }
+    .btn-block { width: 100%; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      align-items: flex-start;
+    }
+    .guest { font-size: 18px; font-weight: 800; letter-spacing: -0.3px; }
+    .meta { margin-top: 6px; color: #3d5160; font-size: 14px; }
+    .meta div { margin-top: 2px; }
+    .assign {
+      margin-top: 10px;
+      width: 100%;
+      min-height: 52px;
+      border-radius: 12px;
+      border: 1.5px dashed #9aafba;
+      background: #f7fafb;
+      color: var(--navy);
+      font-weight: 800;
+      font-size: 16px;
+    }
+    .assign.done {
+      border-style: solid;
+      border-color: #8fbfa4;
+      background: var(--ok-bg);
+      color: var(--ok);
+    }
+    .empty { text-align: center; color: var(--muted); padding: 48px 16px; }
+    .more {
+      display: flex;
+      justify-content: flex-end;
+      margin: 8px 0 16px;
+    }
+    .textbtn {
+      border: 0;
+      background: none;
+      color: #44637a;
+      padding: 8px 0;
+      font-size: 13px;
+    }
+    .fab {
+      position: fixed;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: calc(16px + var(--safe-bottom));
+      width: min(398px, calc(100% - 32px));
+      z-index: 15;
+    }
+    .sheet-back {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(20, 34, 42, 0.45);
+      z-index: 40;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 16px;
+    }
+    .sheet-back.open { display: flex; }
+    .sheet {
+      width: min(360px, 100%);
+      max-height: min(80dvh, 680px);
+      background: #fff;
+      border-radius: 16px;
+      padding: 14px 16px 16px;
+      overflow: auto;
+      box-shadow: 0 16px 40px rgba(18, 34, 42, 0.22);
+      display: flex;
+      flex-direction: column;
+    }
+    .sheet .checks { flex: 1; overflow: auto; min-height: 0; }
+    .sheet h3 { margin: 4px 0 4px; font-size: 18px; }
+    .sheet .sub { color: var(--muted); font-size: 13px; margin-bottom: 10px; }
+    .checks { margin: 4px 0 8px; }
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-height: 46px;
+      padding: 0 2px;
+      border-bottom: 1px solid #eef2f5;
+      font-size: 16px;
+    }
+    .check-row:last-child { border-bottom: 0; }
+    .check-row input {
+      width: 22px;
+      height: 22px;
+      flex: 0 0 22px;
+      accent-color: var(--navy);
+    }
+    .check-row.busy { color: var(--muted); }
+    .check-row .busy-note { margin-left: auto; color: var(--warn); font-size: 12px; }
+    .manual label {
+      display: block;
+      margin: 10px 0 4px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .manual .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    select {
+      width: 100%;
+      min-height: 44px;
+      border: 1px solid #c5d2d9;
+      border-radius: 10px;
+      padding: 0 10px;
+      background: #fff;
+      font-size: 16px;
+    }
+    .close {
+      float: right;
+      border: 0;
+      background: var(--chip);
+      border-radius: 8px;
+      min-height: 36px;
+      padding: 0 10px;
+      font-weight: 700;
+    }
+    .confirm {
+      flex: 0 0 auto;
+      width: 100%;
+      margin-top: 12px;
+      border: 0;
+      border-radius: 12px;
+      min-height: 50px;
+      background: var(--navy);
+      color: #fff;
+      font-size: 17px;
+      font-weight: 800;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <img src="./logo.png" alt="달링하버">
+      </div>
+    </header>
+
+    <main>
+      <div id="list"></div>
+      <div class="more">
+        <button class="textbtn" id="clear" type="button">목록 비우기</button>
+      </div>
+    </main>
+
+    <div class="fab">
+      <button class="btn btn-primary btn-block" id="addManual" type="button">예약 추가</button>
+    </div>
+  </div>
+
+  <div class="sheet-back" id="sheetBack">
+    <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const KEY = "darling-room-assign-mobile-v1";
+    const ROOMS = [
+      { id: "A201", dong: "A", no: "201", type: "스탠다드" },
+      { id: "A202", dong: "A", no: "202", type: "스탠다드" },
+      { id: "A301", dong: "A", no: "301", type: "스탠다드" },
+      { id: "A302", dong: "A", no: "302", type: "스탠다드" },
+      { id: "A303", dong: "A", no: "303", type: "스탠다드" },
+      { id: "A204", dong: "A", no: "204", type: "디럭스" },
+      { id: "A304", dong: "A", no: "304", type: "디럭스" },
+      { id: "A205", dong: "A", no: "205", type: "패밀리" },
+      { id: "A305", dong: "A", no: "305", type: "패밀리" },
+      { id: "A401", dong: "A", no: "401", type: "VIP" },
+      { id: "B201", dong: "B", no: "201", type: "스탠다드" },
+      { id: "B202", dong: "B", no: "202", type: "스탠다드" },
+      { id: "B203", dong: "B", no: "203", type: "스탠다드" },
+      { id: "B301", dong: "B", no: "301", type: "스탠다드" },
+      { id: "B302", dong: "B", no: "302", type: "스탠다드" },
+      { id: "B303", dong: "B", no: "303", type: "스탠다드" },
+      { id: "B204", dong: "B", no: "204", type: "디럭스" },
+      { id: "B304", dong: "B", no: "304", type: "디럭스" },
+      { id: "B205", dong: "B", no: "205", type: "패밀리" },
+      { id: "B305", dong: "B", no: "305", type: "패밀리" },
+      { id: "B401", dong: "B", no: "401", type: "VIP" }
+    ];
+
+    const esc = (x) => String(x).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+    let rows = [];
+    let pickingId = null;
+
+    try {
+      const saved = JSON.parse(localStorage.getItem(KEY));
+      if (Array.isArray(saved)) rows = saved;
+    } catch {}
+
+    function parseDateToken(token, fallbackYear) {
+      const m = String(token).match(/(\d{2,4})[.\-\/](\d{1,2})[.\-\/](\d{1,2})/);
+      if (!m) return null;
+      let y = Number(m[1]);
+      if (y < 100) y += 2000;
+      if (!m[1] && fallbackYear) y = fallbackYear;
+      return new Date(y, Number(m[2]) - 1, Number(m[3]));
+    }
+
+    function parseStay(text) {
+      const m = String(text).match(/(\d{2,4}[.\-\/]\d{1,2}[.\-\/]\d{1,2})\s*[~\-–]\s*(\d{2,4}[.\-\/]\d{1,2}[.\-\/]\d{1,2}|\d{1,2}[.\-\/]\d{1,2})/);
+      if (!m) return { start: null, end: null, label: "" };
+      const start = parseDateToken(m[1]);
+      let endToken = m[2];
+      if (/^\d{1,2}[.\-\/]\d{1,2}$/.test(endToken) && start) {
+        endToken = start.getFullYear() + "." + endToken;
+      }
+      const end = parseDateToken(endToken, start ? start.getFullYear() : null);
+      return { start, end, label: m[0] };
+    }
+
+    function fieldsOf(item) {
+      const cells = item.cells || [];
+      const text = cells.join(" ");
+      const stay = parseStay(text);
+      return {
+        stay,
+        type: item.roomType || "",
+        guest: item.guest || cells[1] || cells[0] || "예약자",
+        phone: item.phone || ""
+      };
+    }
+
+    function assignedRooms(item) {
+      return Array.isArray(item.assigned) ? item.assigned : [];
+    }
+
+    function roomLabel(id) {
+      const room = ROOMS.find((r) => r.id === id);
+      return room ? room.dong + "동 " + room.no + "호" : id;
+    }
+
+    function overlaps(a, b) {
+      if (!a.start || !a.end || !b.start || !b.end) return false;
+      return a.start < b.end && b.start < a.end;
+    }
+
+    function busyMap(exceptId) {
+      const map = {};
+      for (const item of rows) {
+        if (item.id === exceptId) continue;
+        const stay = fieldsOf(item).stay;
+        for (const roomId of assignedRooms(item)) {
+          if (!map[roomId]) map[roomId] = [];
+          map[roomId].push({ stay });
+        }
+      }
+      return map;
+    }
+
+    function save() {
+      try { localStorage.setItem(KEY, JSON.stringify(rows)); } catch {}
+    }
+
+    function render() {
+      $("list").innerHTML = rows.length
+        ? rows.map((item) => {
+            const f = fieldsOf(item);
+            const rooms = assignedRooms(item);
+            return (
+              '<article class="card">' +
+                '<div class="card-top"><div class="guest">' + esc(f.guest) + "</div></div>" +
+                '<div class="meta">' +
+                  (f.stay.label ? "<div>" + esc(f.stay.label) + "</div>" : "") +
+                  (f.type ? "<div>" + esc(f.type) + "</div>" : "") +
+                  (f.phone ? "<div>" + esc(f.phone) + "</div>" : "") +
+                "</div>" +
+                '<button class="assign' + (rooms.length ? " done" : "") + '" data-pick="' + esc(item.id) + '" type="button">' +
+                  (rooms.length ? rooms.map(roomLabel).join(", ") : "호수 선택") +
+                "</button>" +
+              "</article>"
+            );
+          }).join("")
+        : '<div class="empty">아래 버튼으로 예약을 추가해 주세요.</div>';
+    }
+
+    function openSheet(html) {
+      $("sheet").innerHTML = html;
+      $("sheetBack").classList.add("open");
+    }
+    function closeSheet() {
+      $("sheetBack").classList.remove("open");
+      pickingId = null;
+    }
+
+    function renderPicker() {
+      const item = rows.find((r) => r.id === pickingId);
+      if (!item) return closeSheet();
+      const f = fieldsOf(item);
+      const selected = new Set(assignedRooms(item));
+      const busy = busyMap(item.id);
+      openSheet(
+        "<h3>" + esc(f.guest) + " 호수 선택</h3>" +
+        '<p class="sub">' + esc([f.stay.label, f.type].filter(Boolean).join(" · ")) + "</p>" +
+        '<div class="checks">' +
+        ROOMS.map((room) => {
+          const taken = (busy[room.id] || []).some((x) => overlaps(f.stay, x.stay));
+          const on = selected.has(room.id);
+          return (
+            '<label class="check-row' + (taken && !on ? " busy" : "") + '">' +
+              '<input type="checkbox" data-room="' + room.id + '"' + (on ? " checked" : "") + '>' +
+              "<span>" + room.dong + "동 " + room.no + "호 " + room.type + "</span>" +
+              (taken && !on ? '<span class="busy-note">배정됨</span>' : "") +
+            "</label>"
+          );
+        }).join("") +
+        "</div>" +
+        '<button class="confirm" type="button" data-close>확인</button>'
+      );
+    }
+
+    function renderManual() {
+      openSheet(
+        '<button class="close" type="button" data-close>닫기</button>' +
+        "<h3>예약 추가</h3>" +
+        '<div class="manual">' +
+          '<label>예약자</label><input id="mGuest" type="text" placeholder="이름">' +
+          '<label>전화번호</label><input id="mPhone" type="tel" inputmode="tel" placeholder="010-0000-0000">' +
+          '<div class="two"><div><label>입실</label><input id="mStart" type="text" placeholder="26.12.31"></div><div><label>퇴실</label><input id="mEnd" type="text" placeholder="27.1.2"></div></div>' +
+          '<label>객실 타입</label><select id="mType"><option>스탠다드</option><option>디럭스</option><option>패밀리</option><option>VIP</option></select>' +
+          '<div class="row-btns" style="margin-top:14px"><button class="btn btn-primary btn-block" type="button" data-save-manual>추가</button></div>' +
+        "</div>"
+      );
+    }
+
+    $("list").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-pick]");
+      if (!btn) return;
+      pickingId = btn.getAttribute("data-pick");
+      renderPicker();
+    });
+
+    $("sheetBack").addEventListener("change", (e) => {
+      if (!e.target.matches("[data-room]") || !pickingId) return;
+      const item = rows.find((r) => r.id === pickingId);
+      if (!item) return;
+      item.assigned = [...$("sheet").querySelectorAll("input[data-room]:checked")].map((el) => el.getAttribute("data-room"));
+      save();
+      render();
+    });
+
+    $("sheetBack").addEventListener("click", (e) => {
+      if (e.target === $("sheetBack") || e.target.closest("[data-close]")) closeSheet();
+      if (e.target.closest("[data-save-manual]")) {
+        const guest = $("mGuest").value.trim();
+        const phone = $("mPhone").value.trim();
+        const start = $("mStart").value.trim();
+        const end = $("mEnd").value.trim();
+        const type = $("mType").value;
+        if (!guest || !start || !end) return;
+        const cells = ["확정", guest, start + " ~ " + end, type];
+        rows.push({ id: "manual-" + Date.now(), cells, assigned: [], guest, phone, roomType: type });
+        save();
+        render();
+        closeSheet();
+      }
+    });
+
+    $("addManual").onclick = renderManual;
+    $("clear").onclick = () => {
+      if (confirm("모든 예약 내역과 호수 배정을 지울까요?")) {
+        rows = [];
+        save();
+        render();
+      }
+    };
+
+    render();
+  </script>
+</body>
+</html>
