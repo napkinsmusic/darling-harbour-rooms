@@ -170,7 +170,63 @@
       font-size: 13px;
       font-weight: 700;
     }
-    .manual .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .cal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 8px 0 6px;
+    }
+    .cal-head strong { font-size: 16px; }
+    .cal-head button {
+      border: 0;
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      background: var(--chip);
+      color: var(--navy);
+      font-size: 20px;
+      font-weight: 800;
+    }
+    .cal-week, .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 2px;
+      text-align: center;
+    }
+    .cal-week span {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 700;
+      padding: 4px 0;
+    }
+    .cal-empty { min-height: 38px; }
+    .cal-day {
+      min-height: 38px;
+      border: 0;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--ink);
+      font-size: 15px;
+      font-weight: 700;
+    }
+    .cal-day.today { box-shadow: inset 0 0 0 1.5px #8fb4ff; }
+    .cal-day.range { background: #d6e6ff; color: #1246b8; }
+    .cal-day.on { background: #1e6fff; color: #fff; }
+    .cal-picked {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .cal-picked span {
+      border-radius: 10px;
+      padding: 8px 10px;
+      background: #f3f6f8;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .cal-picked span.set { background: #d6e6ff; color: #1246b8; }
     select {
       width: 100%;
       min-height: 44px;
@@ -181,12 +237,12 @@
       font-size: 16px;
     }
     .close {
-      float: right;
+      align-self: flex-end;
       border: 0;
       background: var(--chip);
       border-radius: 8px;
       min-height: 36px;
-      padding: 0 10px;
+      padding: 0 12px;
       font-weight: 700;
     }
     .confirm {
@@ -292,6 +348,9 @@
 
     let rows = [];
     let pickingId = null;
+    let calCursor = new Date();
+    let calStart = null;
+    let calEnd = null;
 
     try {
       const saved = JSON.parse(localStorage.getItem(KEY));
@@ -464,14 +523,57 @@
       );
     }
 
+    function startOfDay(d) {
+      return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    }
+    function sameDay(a, b) {
+      return a && b && a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+    }
+    function formatDot(d) {
+      return String(d.getFullYear()).slice(2) + "." + (d.getMonth() + 1) + "." + d.getDate();
+    }
+    function calendarHTML() {
+      const y = calCursor.getFullYear();
+      const m = calCursor.getMonth();
+      const startWeek = new Date(y, m, 1).getDay();
+      const daysInMonth = new Date(y, m + 1, 0).getDate();
+      const s = calStart ? startOfDay(calStart).getTime() : null;
+      const e = calEnd ? startOfDay(calEnd).getTime() : null;
+      const cells = [];
+      for (let i = 0; i < startWeek; i++) cells.push('<span class="cal-empty"></span>');
+      for (let d = 1; d <= daysInMonth; d++) {
+        const date = new Date(y, m, d);
+        const t = startOfDay(date).getTime();
+        let cls = "cal-day";
+        if (sameDay(date, new Date())) cls += " today";
+        if (s != null && e != null && t > s && t < e) cls += " range";
+        if (calStart && sameDay(date, calStart)) cls += " on";
+        if (calEnd && sameDay(date, calEnd)) cls += " on";
+        cells.push('<button type="button" class="' + cls + '" data-cal-day="' + y + "-" + (m + 1) + "-" + d + '">' + d + "</button>");
+      }
+      return (
+        '<div class="cal-head"><button type="button" data-cal-prev>‹</button><strong>' + y + "년 " + (m + 1) + "월</strong><button type=\"button\" data-cal-next>›</button></div>" +
+        '<div class="cal-week"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>' +
+        '<div class="cal-grid">' + cells.join("") + "</div>" +
+        '<div class="cal-picked"><span' + (calStart ? ' class="set"' : "") + ">입실 " + (calStart ? formatDot(calStart) : "선택") + "</span><span" + (calEnd ? ' class="set"' : "") + ">퇴실 " + (calEnd ? formatDot(calEnd) : "선택") + "</span></div>"
+      );
+    }
+    function refreshCalendar() {
+      const wrap = $("calWrap");
+      if (wrap) wrap.innerHTML = calendarHTML();
+    }
+
     function renderManual() {
+      calCursor = new Date();
+      calStart = null;
+      calEnd = null;
       openSheet(
         '<button class="close" type="button" data-close>닫기</button>' +
         "<h3>예약 추가</h3>" +
         '<div class="manual">' +
           '<label>예약자</label><input id="mGuest" type="text" placeholder="이름">' +
           '<label>전화번호</label><input id="mPhone" type="tel" inputmode="tel" placeholder="010-0000-0000">' +
-          '<div class="two"><div><label>입실</label><input id="mStart" type="text" placeholder="26.12.31"></div><div><label>퇴실</label><input id="mEnd" type="text" placeholder="27.1.2"></div></div>' +
+          '<label>입실 · 퇴실</label><div id="calWrap">' + calendarHTML() + "</div>" +
           '<label>객실 타입</label><select id="mType"><option>스탠다드</option><option>디럭스</option><option>패밀리</option><option>VIP</option></select>' +
           '<div class="row-btns" style="margin-top:14px"><button class="btn btn-primary btn-block" type="button" data-save-manual>추가</button></div>' +
         "</div>"
@@ -506,14 +608,39 @@
 
     $("sheetBack").addEventListener("click", (e) => {
       if (e.target === $("sheetBack") || e.target.closest("[data-close]")) closeSheet();
+      if (e.target.closest("[data-cal-prev]")) {
+        calCursor = new Date(calCursor.getFullYear(), calCursor.getMonth() - 1, 1);
+        refreshCalendar();
+        return;
+      }
+      if (e.target.closest("[data-cal-next]")) {
+        calCursor = new Date(calCursor.getFullYear(), calCursor.getMonth() + 1, 1);
+        refreshCalendar();
+        return;
+      }
+      const dayBtn = e.target.closest("[data-cal-day]");
+      if (dayBtn) {
+        const parts = dayBtn.getAttribute("data-cal-day").split("-").map(Number);
+        const picked = new Date(parts[0], parts[1] - 1, parts[2]);
+        if (!calStart || calEnd) {
+          calStart = picked;
+          calEnd = null;
+        } else if (startOfDay(picked).getTime() < startOfDay(calStart).getTime()) {
+          calStart = picked;
+        } else if (sameDay(picked, calStart)) {
+          calEnd = null;
+        } else {
+          calEnd = picked;
+        }
+        refreshCalendar();
+        return;
+      }
       if (e.target.closest("[data-save-manual]")) {
         const guest = $("mGuest").value.trim();
         const phone = $("mPhone").value.trim();
-        const start = $("mStart").value.trim();
-        const end = $("mEnd").value.trim();
         const type = $("mType").value;
-        if (!guest || !start || !end) return;
-        const cells = ["확정", guest, start + " ~ " + end, type];
+        if (!guest || !calStart || !calEnd) return;
+        const cells = ["확정", guest, formatDot(calStart) + " ~ " + formatDot(calEnd), type];
         rows.push({ id: "manual-" + Date.now(), cells, assigned: [], guest, phone, roomType: type });
         save();
         render();
