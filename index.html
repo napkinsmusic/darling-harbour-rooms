@@ -81,9 +81,20 @@
       gap: 8px;
       align-items: flex-start;
     }
-    .guest { font-size: 18px; font-weight: 800; letter-spacing: -0.3px; }
-    .meta { margin-top: 6px; color: #3d5160; font-size: 14px; }
-    .meta div { margin-top: 2px; }
+    .guest { font-size: 22px; font-weight: 800; letter-spacing: -0.3px; }
+    .meta { margin-top: 8px; color: #3d5160; font-size: 18px; line-height: 1.45; }
+    .meta div { margin-top: 4px; }
+    .del {
+      border: 0;
+      background: #f3e6e6;
+      color: #b42318;
+      border-radius: 8px;
+      min-height: 36px;
+      padding: 0 12px;
+      font-size: 14px;
+      font-weight: 800;
+      flex: 0 0 auto;
+    }
     .assign {
       margin-top: 10px;
       width: 100%;
@@ -102,18 +113,6 @@
       color: var(--ok);
     }
     .empty { text-align: center; color: var(--muted); padding: 48px 16px; }
-    .more {
-      display: flex;
-      justify-content: flex-end;
-      margin: 8px 0 16px;
-    }
-    .textbtn {
-      border: 0;
-      background: none;
-      color: #44637a;
-      padding: 8px 0;
-      font-size: 13px;
-    }
     .fab {
       position: fixed;
       left: 50%;
@@ -215,9 +214,6 @@
 
     <main>
       <div id="list"></div>
-      <div class="more">
-        <button class="textbtn" id="clear" type="button">목록 비우기</button>
-      </div>
     </main>
 
     <div class="fab">
@@ -337,7 +333,7 @@
             const rooms = assignedRooms(item);
             return (
               '<article class="card">' +
-                '<div class="card-top"><div class="guest">' + esc(f.guest) + "</div></div>" +
+                '<div class="card-top"><div class="guest">' + esc(f.guest) + '</div><button class="del" data-del="' + esc(item.id) + '" type="button">삭제</button></div>' +
                 '<div class="meta">' +
                   (f.stay.label ? "<div>" + esc(f.stay.label) + "</div>" : "") +
                   (f.type ? "<div>" + esc(f.type) + "</div>" : "") +
@@ -402,6 +398,16 @@
     }
 
     $("list").addEventListener("click", (e) => {
+      const del = e.target.closest("[data-del]");
+      if (del) {
+        const id = del.getAttribute("data-del");
+        if (confirm("이 예약을 삭제할까요?")) {
+          rows = rows.filter((r) => r.id !== id);
+          save();
+          render();
+        }
+        return;
+      }
       const btn = e.target.closest("[data-pick]");
       if (!btn) return;
       pickingId = btn.getAttribute("data-pick");
@@ -435,13 +441,6 @@
     });
 
     $("addManual").onclick = renderManual;
-    $("clear").onclick = () => {
-      if (confirm("모든 예약 내역과 호수 배정을 지울까요?")) {
-        rows = [];
-        save();
-        render();
-      }
-    };
 
     render();
   </script>
