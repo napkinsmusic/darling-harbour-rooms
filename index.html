@@ -44,8 +44,19 @@
       border-bottom: 1px solid var(--line);
       padding: calc(10px + var(--safe-top)) 16px 12px;
     }
-    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
     .brand img { height: 36px; width: auto; display: block; }
+    .share {
+      border: 0;
+      background: var(--navy);
+      color: #fff;
+      border-radius: 8px;
+      min-height: 36px;
+      padding: 0 12px;
+      font-size: 14px;
+      font-weight: 800;
+    }
+    .live { margin: 6px 0 0; font-size: 12px; color: var(--ok); }
     main { padding: 12px 12px 0; }
     textarea, input[type="text"], input[type="tel"] {
       width: 100%;
@@ -95,22 +106,17 @@
       font-weight: 800;
       flex: 0 0 auto;
     }
-    .assign {
+    .assign,
+    .assign.done {
       margin-top: 10px;
       width: 100%;
       min-height: 52px;
       border-radius: 12px;
-      border: 1.5px dashed #9aafba;
-      background: #f7fafb;
-      color: var(--navy);
+      border: 0;
+      background: #1e6fff;
+      color: #fff;
       font-weight: 800;
       font-size: 16px;
-    }
-    .assign.done {
-      border-style: solid;
-      border-color: #8fbfa4;
-      background: var(--ok-bg);
-      color: var(--ok);
     }
     .empty { text-align: center; color: var(--muted); padding: 48px 16px; }
     .fab {
@@ -209,7 +215,9 @@
     <header>
       <div class="brand">
         <img src="./logo.png" alt="달링하버">
+        <button class="share" id="share" type="button">링크 복사</button>
       </div>
+      <p class="live" id="live">연결 중…</p>
     </header>
 
     <main>
@@ -225,7 +233,10 @@
     <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
   </div>
 
-  <script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js";
+    import { getFirestore, doc, onSnapshot, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-firestore.js";
+
     const $ = (id) => document.getElementById(id);
     const KEY = "darling-room-assign-mobile-v1";
     const ROOMS = [
@@ -322,8 +333,29 @@
       return map;
     }
 
+    const firebaseApp = initializeApp({
+      apiKey: "AIzaSyBI1o779Gwy4jDDb9I6SjNUzIMjSmc8Cj0",
+      authDomain: "napkins-darling-harbour.firebaseapp.com",
+      projectId: "napkins-darling-harbour",
+      storageBucket: "napkins-darling-harbour.firebasestorage.app",
+      messagingSenderId: "883846693704",
+      appId: "1:883846693704:web:f9d1eac002cbb03658697d"
+    });
+    const roomRef = doc(getFirestore(firebaseApp), "rooms", "shared");
+    let roomReady = false;
+    let lastSent = "";
+
+    function setLive(text, ok) {
+      $("live").textContent = text;
+      $("live").style.color = ok ? "var(--ok)" : "var(--warn)";
+    }
+
     function save() {
       try { localStorage.setItem(KEY, JSON.stringify(rows)); } catch {}
+      if (!roomReady) return;
+      const value = JSON.stringify({ rows });
+      lastSent = value;
+      setDoc(roomRef, { value, updatedAt: serverTimestamp() }).catch(() => setLive("저장 실패", false));
     }
 
     function render() {
@@ -441,6 +473,41 @@
     });
 
     $("addManual").onclick = renderManual;
+    $("share").onclick = async () => {
+      const url = location.href;
+      try {
+        await navigator.clipboard.writeText(url);
+        setLive("링크 복사됨 · 매니저에게 보내세요", true);
+      } catch {
+        prompt("이 주소를 매니저에게 보내세요", url);
+      }
+    };
+
+    onSnapshot(roomRef, (snap) => {
+      roomReady = true;
+      if (!snap.exists()) {
+        setLive("실시간 연결됨", true);
+        if (rows.length) save();
+        return;
+      }
+      const value = String(snap.data().value || "");
+      if (value === lastSent) {
+        setLive("실시간 연결됨", true);
+        return;
+      }
+      try {
+        const parsed = JSON.parse(value);
+        if (!Array.isArray(parsed.rows)) throw Error();
+        rows = parsed.rows;
+        lastSent = value;
+        try { localStorage.setItem(KEY, JSON.stringify(rows)); } catch {}
+        render();
+        if (pickingId) renderPicker();
+        setLive("실시간 연결됨", true);
+      } catch {
+        setLive("자료 오류", false);
+      }
+    }, () => setLive("연결 실패 · 이 휴대폰만 저장", false));
 
     render();
   </script>
