@@ -524,13 +524,9 @@
     $("addManual").onclick = renderManual;
     $("thanksOk").onclick = () => {
       $("thanksBack").classList.remove("open");
-      window.close();
     };
     $("thanksBack").addEventListener("click", (e) => {
-      if (e.target === $("thanksBack")) {
-        $("thanksBack").classList.remove("open");
-        window.close();
-      }
+      if (e.target === $("thanksBack")) $("thanksBack").classList.remove("open");
     });
 
     onSnapshot(roomRef, (snap) => {
